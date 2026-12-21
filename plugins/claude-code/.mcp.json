@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mailctl": {
+      "command": "${HOME}/bin/mailctl",
+      "args": ["mcp", "serve"]
+    }
+  }
+}

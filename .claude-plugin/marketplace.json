@@ -1,0 +1,13 @@
+{
+  "name": "mailctl",
+  "description": "MailCTL for Claude Code",
+  "owner": { "name": "Federico Viticci", "url": "https://macstories.net" },
+  "plugins": [
+    {
+      "name": "mailctl",
+      "source": "./plugins/claude-code",
+      "description": "Read and organize Apple Mail through MailCTL's signed local host.",
+      "category": "productivity"
+    }
+  ]
+}

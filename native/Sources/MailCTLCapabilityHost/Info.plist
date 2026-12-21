@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>MailCTL Capability Host</string>
+    <key>CFBundleExecutable</key>
+    <string>MailCTL Capability Host</string>
+    <key>CFBundleIconFile</key>
+    <string>MailCTL</string>
+    <key>CFBundleIconName</key>
+    <string>MailCTL</string>
+    <key>CFBundleIdentifier</key>
+    <string>net.macstories.mailctl.capability-host-2</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>MailCTL Capability Host</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>MailCTL Capability Host asks Apple Mail to change messages you name — archive, move, flag, or mark as read — using Mail's own scripting interface. Mail performs every change itself; MailCTL never edits Apple Mail's database. Grant this only to MailCTL Capability Host.</string>
+    <key>NSSystemAdministrationUsageDescription</key>
+    <string>MailCTL Capability Host reads Apple Mail's on-disk store (the Envelope Index, .emlx files, and Mail preferences) using Full Disk Access. Grant Full Disk Access only to MailCTL Capability Host in System Settings. Do not grant it to Terminal or Python.</string>
+</dict>
+</plist>

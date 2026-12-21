@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
+
+## 1.0.0 – 2026-12-19
+
+The first public release.
+
+### Read and search
+
+- Every account's inbox; Mail's Primary, Transactions, Updates, and Promotions categories; flagged, unread, time-sensitive, Follow Up, Remind Me, Send Later, and drafts. Messages, threads, headers, links, attachments, calendar invites, unsubscribe details, and Apple Intelligence summaries.
+- `mailctl search` with fields, flags, categories, attachments, sizes, and dates (`from:`, `is:unread`, `category:transactions`, `has:attachment`, `newer-than:7d`). `--body` looks inside messages, and an optional local index makes that faster.
+- Special mailboxes are found by the names Mail saved for the account, then by name in the account's own language, so `inbox`, `archive`, and the rest work on an Exchange mailbox in Dutch or German. An account whose inbox MailCTL cannot recognize is named in a warning, never left out silently.
+- Plain text for people, and one JSON document per command with `--json`. Control characters in mail cannot reach your Terminal.
+- MailCTL reads what Mail has already downloaded, in read-only mode, and never changes Mail's files.
+
+### Organize
+
+- Archive, move, flag, and mark messages, create mailboxes, and turn rules on and off. Mail makes every change. MailCTL checks that the message is the one you picked before a change, and reads it back afterwards.
+- A change Mail did not confirm is reported as unknown, never as done.
+- Moving mail to Trash or Junk is refused until you turn it on with `mailctl permissions trash-junk on`. There is no delete.
+
+### Drafts
+
+- Save new messages, replies, and forwards as drafts, with attachments and templates. MailCTL never sends.
+- A request id makes a retry safe: the same id returns the draft already made.
+
+### AI apps
+
+- A local MCP server with 40 tools for Claude Code, Claude Desktop, Codex, Grok Build, Hermes, and other AI apps. `mailctl mcp install` connects the apps it finds. There is a native Claude Code plugin too.
+- Support for MCP 2026-07-28 and the revisions before it. Apps that support the extensions also get the MailCTL skill, file uploads for draft attachments, and tasks for calls that take more than a few seconds.
+- An optional endpoint for your other devices, over your private Tailscale network, behind a token MailCTL never prints.
+
+### Install and permissions
+
+- **Install MailCTL**, a signed and notarized app in `MailCTL-arm64.dmg`, for Macs with Apple silicon and macOS 26 or later. Or build it yourself with `./install.sh --from-source --bootstrap`.
+- **MailCTL Capability Host** is the one app that holds Full Disk Access and Automation. Terminal, Python, and AI apps need no permissions. It runs only the code its build was sealed with.
+- `mailctl doctor` checks the installation and says how to fix what is wrong.

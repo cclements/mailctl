@@ -1,0 +1,85 @@
+# MailCTL catalog entry for the Hermes agent (NousResearch/hermes-agent,
+# optional-mcps/<name>/manifest.yaml, schema version 1).
+#
+# Prepared here, not submitted. Presence in Hermes' own directory is what
+# approves an entry, through a pull request to that repository.
+#
+# Unlike the npm-based entries, MailCTL is not fetched at install time. It
+# must already be installed (https://github.com/viticci/mailctl#install).
+# The command below starts the installed CLI; MAILCTL_BIN overrides its
+# default location (~/bin/mailctl).
+#
+# Validate before submitting (tests/unit/test_hermes_manifest.py checks the
+# last one against the catalog in this checkout):
+#   - `mailctl mcp serve` completes an MCP `initialize` handshake and
+#     reports serverInfo.version;
+#   - `tools/list` returns every tool with a description;
+#   - every name in tools.default_enabled exists and is read-only.
+manifest_version: 1
+
+name: mailctl
+description: Read Apple Mail on macOS natively (categories, threads, bodies, attachments), and save drafts without sending.
+source: https://github.com/viticci/mailctl
+
+transport:
+  type: stdio
+  command: "/bin/sh"
+  args:
+    - "-c"
+    - 'exec "${MAILCTL_BIN:-$HOME/bin/mailctl}" mcp serve'
+
+# The signed Capability Host holds the only privacy grants. No credentials.
+auth:
+  type: none
+
+# Read-only by default. The write tools (archive, move, flag, mark read,
+# the three draft tools, template save, mailbox create, rule on/off) and
+# mailctl_run (free-form argv) stay off unless the user enables them at
+# install time.
+tools:
+  default_enabled:
+    - mailctl_doctor
+    - mailctl_capabilities
+    - mailctl_accounts
+    - mailctl_mailboxes
+    - mailctl_inbox
+    - mailctl_categories
+    - mailctl_search
+    - mailctl_recent
+    - mailctl_unread
+    - mailctl_flagged
+    - mailctl_urgent
+    - mailctl_follow_up
+    - mailctl_remind_me
+    - mailctl_drafts
+    - mailctl_thread
+    - mailctl_show
+    - mailctl_info
+    - mailctl_body
+    - mailctl_attachments
+    - mailctl_attachment_fetch
+    - mailctl_headers
+    - mailctl_links
+    - mailctl_rules
+    - mailctl_signatures
+    - mailctl_smart_mailboxes
+    - mailctl_templates
+    - mailctl_unsubscribe_info
+    - mailctl_summaries
+    - mailctl_stats
+
+post_install: |
+  Requires macOS 26 or later and MailCTL already installed
+  (https://github.com/viticci/mailctl#install). Grant
+  access to Mail's data (Choose Folders or Full Disk Access) to MailCTL Capability Host only, never to Hermes,
+  Terminal or Python: `mailctl onboard` walks through it, and
+  `mailctl doctor --for-agent --json` confirms it. The read tools need
+  nothing else, and do not need Apple Mail open.
+
+  The write tools, if you enable them, also need the Automation grant
+  (MailCTL Capability Host may control Mail; run
+  `mailctl permissions automation`) and Apple Mail open. None of them
+  sends mail: the draft tools save to Drafts and stop.
+  mailctl_template_save writes only MailCTL's own files.
+
+  Start a new Hermes session to load the MailCTL tools.
