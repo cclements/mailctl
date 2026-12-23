@@ -2,6 +2,14 @@
 
 All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
 
+## 1.0.1 – 2026-12-23
+
+- **`mailctl` now works when you type it after installing.** The command goes into `~/bin`, which Terminal doesn't search on a new Mac, so typing `mailctl` could say "command not found" even though the install had worked. AI apps were not affected. Guided setup now asks "Add mailctl to Terminal's PATH?", and yes is the default. It adds one line to your shell's profile, puts `~/bin` last so typing `mail` still runs the Mac's own command, and doesn't ask when the folder is already set up.
+- `--add-to-path` does the same for an install without questions. Without that option or a yes, the installer never changes a profile.
+- Setup ends with a command that works in a new Terminal window. If you say no, that's the full path, with the line to add later. The "Later: mailctl mcp install …" hints also show the full path when the short name wouldn't work.
+- Pressing Ctrl-C to skip a question during setup no longer ends in an error that made it look as if the install had failed.
+- The uninstaller removes its line, unless `~/bin` holds other commands.
+
 ## 1.0.0 – 2026-12-19
 
 The first public release.

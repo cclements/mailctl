@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from mailctl import onboard
 from mailctl.cli import build_parser, main
 
@@ -90,7 +92,7 @@ def _run(
 
 def test_install_sh_advertises_the_tailscale_next_step() -> None:
     text = Path(__file__).resolve().parents[2].joinpath("scripts/install_distribution.py").read_text(encoding="utf-8")
-    assert "mailctl mcp install tailscale" in text
+    assert "mcp install tailscale" in text
     assert "net.macstories.mailctl.mcp-http" in text
 
 
@@ -130,7 +132,14 @@ def test_interactive_flow_asks_per_app_and_offers_tailscale(monkeypatch, tmp_pat
     assert "claude mcp add ... TOKEN" in captured.out
 
 
-def test_declining_everything_leaves_hints(monkeypatch, tmp_path, capsys) -> None:
+@pytest.mark.parametrize("on_path", [True, False])
+def test_declining_everything_leaves_hints_that_work_when_typed(monkeypatch, tmp_path, capsys, on_path) -> None:
+    command = tmp_path / "bin/mailctl"
+    command.parent.mkdir()
+    command.write_text("")
+    monkeypatch.setenv("MAILCTL_BIN_DIR", str(command.parent))
+    monkeypatch.setenv("PATH", f"/usr/bin:{command.parent}" if on_path else "/usr/bin")
+    typed = "mailctl" if on_path else str(command)
     ready = {
         "installed": True,
         "ready": True,
@@ -149,8 +158,8 @@ def test_declining_everything_leaves_hints(monkeypatch, tmp_path, capsys) -> Non
     captured = capsys.readouterr()
     assert code == 0
     assert installs == []
-    assert "Skipped Codex. Later: mailctl mcp install codex" in captured.out
-    assert "Skipped. Later: mailctl mcp install tailscale" in captured.out
+    assert f"Skipped Codex. Later: {typed} mcp install codex" in captured.out
+    assert f"Skipped. Later: {typed} mcp install tailscale" in captured.out
 
 
 def test_tailscale_step_is_hidden_without_tailscale(monkeypatch, tmp_path, capsys) -> None:

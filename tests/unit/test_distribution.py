@@ -29,18 +29,14 @@ def test_a_replaced_install_ends_by_saying_open_ai_apps_may_refuse_changes_until
     assert first == "Installed MailCTL 1.0.0."
 
 
-def test_what_someone_who_double_clicked_the_installer_can_paste(tmp_path, monkeypatch):
+def test_what_someone_who_double_clicked_the_installer_can_paste(tmp_path):
     import shlex
 
     source = tmp_path / "Disk Image" / installer.APP_NAME
-    args = SimpleNamespace(bootstrap=True, migrate_signing=False, adopt_existing_install=False, allow_local_build=False)
+    args = SimpleNamespace(bootstrap=True, add_to_path=False, migrate_signing=False, adopt_existing_install=False, allow_local_build=False)
     command = shlex.split(installer.rerun_command(args, source, "--adopt-existing-install"))
     assert command == ["bash", str(source / "Contents/Resources/Distribution/install.sh"), "--prebuilt", str(source),
                        "--bootstrap", "--adopt-existing-install"]
-    monkeypatch.setenv("PATH", f"/usr/bin:{tmp_path}/bin")
-    assert installer.path_hint(tmp_path / "bin") is None
-    # The system's own `mail` stays first.
-    assert f'PATH="$PATH:{tmp_path}/other"' in installer.path_hint(tmp_path / "other")
 
 
 def test_empty_path_variables_count_as_unset(monkeypatch, tmp_path):
@@ -245,8 +241,10 @@ def test_upgrade_preserves_user_data_and_rolls_back_failed_start(monkeypatch, st
             (path / "Contents/Resources/distribution.json").write_text(json.dumps({"format": 1, "architecture": installer.os.uname().machine, "version": version}))
             (path / "Contents/Resources/mailctl-capability-python-path").write_text("/Library/MailCTL/Python/test/bin/python3.13")
             return path
+        # Covered in test_install_path.py.
+        monkeypatch.setattr(installer, "set_up_path", lambda *args, **options: ("mailctl", None))
         args = SimpleNamespace(app=app("0.2.0"), dry_run=False, bootstrap=True,
-                               adopt_existing_install=False, migrate_signing=False, allow_local_build=False)
+                               adopt_existing_install=False, add_to_path=False, migrate_signing=False, allow_local_build=False)
         assert installer.install(args) == 0
         assert calls[-1] == [str(locations["bin"] / "mailctl"), "onboard"]
         # The copy loses the download quarantine mark before launchd starts it;

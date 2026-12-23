@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import shlex
 import sys
 from typing import Any
 
@@ -16,7 +18,7 @@ from .broker import (
 )
 from .doctor import build as doctor_build, run_doctor
 from .jsonutil import emit_json
-from .paths import host_executable_path, host_app_path
+from .paths import bin_dir, cli_path, host_executable_path, host_app_path
 
 
 def _interactive() -> bool:
@@ -34,6 +36,12 @@ def _prompt(message: str, *, default_yes: bool) -> bool:
     if answer == "":
         return default_yes
     return answer in {"y", "yes"}
+
+
+def _command() -> str:
+    """How to type `mailctl` in this window: its full path when the shell would not find it."""
+    folders = [os.path.normpath(item) for item in os.environ.get("PATH", "").split(os.pathsep) if item]
+    return "mailctl" if str(bin_dir()) in folders or not cli_path().is_file() else shlex.quote(str(cli_path()))
 
 
 def _guidance(fda: str) -> str:
@@ -74,7 +82,7 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
         mcp["status"] = "none"
         mcp["message"] = (
             "No supported AI app was detected (Claude Code, Claude Desktop, "
-            "Codex, Grok Build). Run mailctl mcp install later."
+            f"Codex, Grok Build). Run {_command()} mcp install later."
         )
         if not json_mode:
             print()
@@ -100,7 +108,7 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
         if not proceed:
             results.append({"client": item, "ok": True, "skipped": True})
             if not json_mode:
-                print(f"  Skipped {name}. Later: mailctl mcp install {item}")
+                print(f"  Skipped {name}. Later: {_command()} mcp install {item}")
             continue
         result = install_client(item, yes=True, dry_run=False)
         results.append(result)
@@ -145,11 +153,11 @@ def _offer_tailscale(*, json_mode: bool, yes: bool) -> dict[str, Any]:
         print("Your other devices (Tailscale)")
         if not view.get("ready"):
             print(f"  {tailscale.state_text(view)}")
-            print("  Later: mailctl mcp install tailscale")
+            print(f"  Later: {_command()} mcp install tailscale")
         elif not view.get("https"):
             print("  This tailnet has no HTTPS certificate for this Mac.")
             print("  Enable MagicDNS and HTTPS certificates in the Tailscale admin console (DNS page).")
-            print("  Later: mailctl mcp install tailscale")
+            print(f"  Later: {_command()} mcp install tailscale")
         else:
             print("  Tailscale is on this Mac. MailCTL can serve the same tools")
             print("  to your other tailnet devices over HTTPS with a private token.")
@@ -161,7 +169,7 @@ def _offer_tailscale(*, json_mode: bool, yes: bool) -> dict[str, Any]:
     if not proceed:
         payload["status"] = "skipped"
         if not json_mode:
-            print("  Skipped. Later: mailctl mcp install tailscale")
+            print(f"  Skipped. Later: {_command()} mcp install tailscale")
         return payload
     result = install_client("tailscale", yes=True, dry_run=False)
     payload["install"] = {k: v for k, v in result.items() if k != "token"}
@@ -174,7 +182,7 @@ def _offer_tailscale(*, json_mode: bool, yes: bool) -> dict[str, Any]:
             print(result["snippetText"], end="" if str(result["snippetText"]).endswith("\n") else "\n")
         elif result.get("url"):
             print(f"  Serving at {result['url']}")
-            print("  Reprint remote commands: mailctl mcp config --for tailscale")
+            print(f"  Reprint remote commands: {_command()} mcp config --for tailscale")
     return payload
 
 

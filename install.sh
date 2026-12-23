@@ -14,7 +14,7 @@ while [[ $# -gt 0 ]]; do
         --from-source) FROM_SOURCE=1; shift ;;
         --allow-local-build) ALLOW_LOCAL=1; shift ;;
         --build-output) BUILD_OUTPUT="${2:?Missing output directory}"; shift 2 ;;
-        --bootstrap|--dry-run|--migrate-signing|--adopt-existing-install) OPTIONS+=("$1"); shift ;;
+        --bootstrap|--add-to-path|--dry-run|--migrate-signing|--adopt-existing-install) OPTIONS+=("$1"); shift ;;
         -h|--help)
             cat <<'EOF'
 Usage: ./install.sh [options]
@@ -25,6 +25,7 @@ Default: download and install the notarized MailCTL release.
   --allow-local-build       Accept a certificate-signed local build
   --build-output DIRECTORY  Choose a new source-build directory
   --bootstrap               Run guided setup after installing
+  --add-to-path             Add the commands folder to your shell's PATH
   --dry-run                 Verify and show the plan without installing
   --migrate-signing         Allow a certificate change; permissions may reset
   --adopt-existing-install  Replace a reviewed installation without a manifest

@@ -45,7 +45,7 @@ When it's done, check everything with:
 mailctl doctor
 ```
 
-If you quit setup early, pick it up again with `mailctl onboard`. If you change the host's access later, run `mailctl permissions restart-host`, because macOS only applies the change to a freshly started app. And if Terminal can't find `mailctl`, add `~/bin` to your `PATH`; the installer doesn't edit your shell profile. [Permissions](docs/permissions.md) has the details.
+If you quit setup early, pick it up again with `mailctl onboard`. If you change the host's access later, run `mailctl permissions restart-host`, because macOS only applies the change to a freshly started app. And if Terminal says `command not found: mailctl`, you probably said no when setup offered to add it to Terminal's `PATH`: type `~/bin/mailctl` instead, or [add it now](docs/install.md#if-terminal-cant-find-mailctl). [Permissions](docs/permissions.md) has the details.
 
 ### Access to Apple Mail's data
 

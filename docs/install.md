@@ -21,7 +21,7 @@ APP='/Volumes/MailCTL/MailCTL Capability Host.app'
 bash "$APP/Contents/Resources/Distribution/install.sh" --prebuilt "$APP" --bootstrap
 ```
 
-Finder hides the host app on the disk image; the path works anyway. Add `--dry-run`, `--migrate-signing`, or `--adopt-existing-install` to the second line when you need them. They are explained under [Upgrades](#upgrades).
+Finder hides the host app on the disk image; the path works anyway. Add `--dry-run`, `--migrate-signing`, or `--adopt-existing-install` to the second line when you need them. They are explained under [Upgrades](#upgrades). `--add-to-path` is under [If Terminal can't find mailctl](#if-terminal-cant-find-mailctl).
 
 From a checkout, this downloads the latest release and installs it with the same checks:
 
@@ -69,7 +69,7 @@ The app must be signed with a certificate. Ad-hoc signatures are refused. `--all
 
 ## Setup
 
-An interactive `--bootstrap` install starts setup. To run it yourself, or again later:
+An interactive `--bootstrap` install first asks whether to add `mailctl` to Terminal's `PATH`, if it isn't there yet, and then starts setup. To run setup yourself, or again later:
 
 ```bash
 ~/bin/mailctl onboard
@@ -89,7 +89,30 @@ Only you can grant access to Mail's data; the installer cannot. See [permissions
 
 `--yes` connects the AI apps without asking; Tailscale still asks. `--no-mcp` skips AI apps and Tailscale, and `--no-tailscale` skips only Tailscale. `onboard --json` reports the current state and opens no permission dialogs; with `--yes` as well, it also connects the AI apps it finds. `--json` never sets up Tailscale.
 
-If the shell cannot find `mailctl`, add `~/bin` to your shell's `PATH`. The installer does not edit your shell profile.
+### If Terminal can't find mailctl
+
+The commands are in `~/bin`. Terminal looks for commands only in the folders listed in your shell's `PATH`, and on a new Mac `~/bin` is not one of them. The full path, `~/bin/mailctl`, always works. AI apps use the full path, so they are not affected.
+
+The guided installer asks **Add mailctl to Terminal's PATH?** when the folder is missing, and yes is the default. For an install without questions, pass `--add-to-path`. The installer never edits a shell profile without one of those two, and only does it once the install has succeeded. It adds a comment and one line:
+
+```bash
+# Added by MailCTL (install.sh --add-to-path)
+export PATH="$PATH:$HOME/bin"
+```
+
+`~/bin` goes last, so typing `mail` still runs the `mail` command that comes with macOS. The line goes in the file your login shell reads:
+
+| Shell | File |
+| --- | --- |
+| zsh (the default on a Mac) | `~/.zprofile`, or `.zprofile` in `$ZDOTDIR` if you set that |
+| bash | The first of `~/.bash_profile`, `~/.bash_login`, and `~/.profile` that exists, or a new `~/.bash_profile` |
+| fish | `~/.config/fish/conf.d/mailctl.fish` (under `$XDG_CONFIG_HOME` if you set that), with `fish_add_path --path --append "$HOME/bin"` |
+
+With another shell, add `~/bin` to its `PATH` yourself. If your `~/.zshrc` sets `PATH` from scratch, it replaces what `~/.zprofile` added, so put the line at the end of `~/.zshrc` instead. The change applies to new Terminal windows. To make it later, run this once and open a new window:
+
+```bash
+printf '\n%s\n' 'export PATH="$PATH:$HOME/bin"' >> ~/.zprofile
+```
 
 ## Access to Apple Mail's data
 
@@ -301,6 +324,7 @@ From a checkout, `./uninstall.sh` is the same script. Notes:
 - If you use the Claude Code plugin, run `claude plugin uninstall mailctl@mailctl` first. Until then, `mailctl mcp uninstall` reports an error for Claude Code and still disconnects the other apps.
 - Claude Code and Codex are disconnected with their own commands. If `claude` or `codex` is not on your `PATH`, MailCTL says the app was not disconnected and names the command to run later.
 - The uninstaller needs the installed app and the install record. It removes the app, the commands, and the background service, and only the files that still match the record. If one changed, it stops and names it.
+- If the installer added `~/bin` to your `PATH`, the uninstaller removes that line, unless `~/bin` still holds something else, such as another app's command.
 - `--dry-run` checks that the files match and removes nothing. It refuses, as the real run does, while remote access is set up.
 - It does not touch Apple Mail.
 

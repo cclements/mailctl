@@ -95,7 +95,7 @@ def fake_mac(monkeypatch, tmp_path):
         return path
 
     def install(version, **options):
-        args = dict(app=app(version), dry_run=False, bootstrap=False, adopt_existing_install=False,
+        args = dict(app=app(version), dry_run=False, bootstrap=False, add_to_path=False, adopt_existing_install=False,
                     migrate_signing=False, allow_local_build=False)
         args.update(options)
         return installer.install(SimpleNamespace(**args))

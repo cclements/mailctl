@@ -9,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import pwd
+import re
 import shlex
 import shutil
 import signal
@@ -28,6 +30,9 @@ OLD_BUNDLE_IDS = ("net.macstories.mailctl.capability-host",)
 HTTP_LABEL = "net.macstories.mailctl.mcp-http"
 APP_NAME = "MailCTL Capability Host.app"
 COMMANDS = ("mailctl", "mctl", "mail")
+PATH_MARKER = "# Added by MailCTL (install.sh --add-to-path)"
+BASH_PROFILES = (".bash_profile", ".bash_login", ".profile")
+FISH_PROFILE = "fish/conf.d/mailctl.fish"
 # A release host is signed with the MacStories Developer ID. The same pin is in
 # install.sh, native/installer.swift, and scripts/notarize_distribution.sh.
 RELEASE_REQUIREMENT = (
@@ -105,7 +110,8 @@ def restart_remote_access(domain, bindir):
     result = subprocess.run([str(bindir / "mailctl"), "mcp", "install", "tailscale"], check=False, capture_output=True, text=True)
     if result.returncode:
         print((result.stdout + result.stderr).strip(), file=sys.stderr)
-        print("MailCTL installed; remote access needs repair: mailctl mcp install tailscale", file=sys.stderr)
+        print(f"MailCTL installed; remote access needs repair: {shlex.quote(str(bindir / 'mailctl'))} mcp install tailscale",
+              file=sys.stderr)
         return 1
     print("Remote access over Tailscale was restarted on the new version.")
     return 0
@@ -519,14 +525,27 @@ def install(args):
         return 1
     for line in closing_lines(distribution["version"], replaced=replaced):
         print(line)
-    hint = path_hint(bindir)
-    if hint:
-        print(hint)
-    if args.bootstrap and sys.stdin.isatty() and sys.stdout.isatty():
+    guided = args.bootstrap and sys.stdin.isatty() and sys.stdout.isatty()
+    command, later = set_up_path(bindir, add=args.add_to_path, ask=guided)
+    if not guided:
+        if later:
+            print(later)
+        print(f"Run {shlex.quote(str(bindir / 'mailctl'))} onboard to check permissions and connect AI apps.")
+        return 0
+    # Setup takes Ctrl-C at a question as a no. It reaches this process too, which must
+    # stay to say what to type next. (SIG_IGN would carry over to setup; a handler does not.)
+    interrupt = signal.signal(signal.SIGINT, lambda number, frame: None)
+    try:
         # An upgrade checks permissions and a real read without offering new integrations.
-        return subprocess.call([str(bindir / "mailctl"), "onboard", *(["--no-mcp"] if previous else [])])
-    print(f"Run {bindir / 'mailctl'} onboard to check permissions and connect AI apps.")
-    return 0
+        code = subprocess.call([str(bindir / "mailctl"), "onboard", *(["--no-mcp"] if previous else [])])
+    finally:
+        signal.signal(signal.SIGINT, interrupt)
+    # Setup's report is long, so what to type next comes after it.
+    print("\nMailCTL is installed. " + ("To read your inbox" if code == 0 else "To finish setup")
+          + f", open a new Terminal window and type:\n  {command} {'inbox' if code == 0 else 'onboard'}")
+    if later:
+        print(later)
+    return code
 
 
 def uninstall(args):
@@ -557,25 +576,138 @@ def uninstall(args):
     socket = locations["support"] / "capability-host.sock"
     if socket.is_socket():
         socket.unlink()
+    remove_from_path(bindir)
     print("MailCTL removed. Apple Mail and macOS permission records were not changed.")
     return 0
 
 
 def rerun_command(args, source, option):
     """This install again with one more option, for someone who double-clicked the installer."""
-    passed = ["--" + name for name in ("bootstrap", "migrate-signing", "adopt-existing-install", "allow-local-build")
+    passed = ["--" + name for name in ("bootstrap", "add-to-path", "migrate-signing", "adopt-existing-install", "allow-local-build")
               if getattr(args, name.replace("-", "_"))]
     script = source / "Contents/Resources/Distribution/install.sh"
     return shlex.join(["bash", str(script), "--prebuilt", str(source), *passed, option])
 
 
-def path_hint(bindir):
-    """How to make `mailctl` work in Terminal, or None when it already does."""
-    if str(bindir) in os.environ.get("PATH", "").split(os.pathsep):
-        return None
-    # Last in PATH, so MailCTL's `mail` does not take the place of the system's.
-    export = shlex.quote(f'export PATH="$PATH:{bindir}"')
-    return f"To use `mailctl` in Terminal, run this once and open a new window:\n  echo {export} >> ~/.zshrc"
+def path_line(bindir, shell):
+    """The profile line that puts `bindir` last on PATH, so MailCTL's `mail` does not take
+    the place of the system's. PhotoCTL and RemCTL share ~/bin and write the same line."""
+    entry = "$HOME/bin" if bindir == Path.home() / "bin" else bindir
+    # Without --path, fish puts even an appended folder before the system's.
+    return f'fish_add_path --path --append "{entry}"' if shell == "fish" else f'export PATH="$PATH:{entry}"'
+
+
+def shell_profiles(shell):
+    """The files a new Terminal window reads for this login shell, the one to edit first.
+    Empty for a shell MailCTL does not know how to set up."""
+    home = Path.home()
+    if shell == "zsh":
+        # MailCTL 1.0.0 told people to add the line to ~/.zshrc.
+        return [env_path("ZDOTDIR", home) / name for name in (".zprofile", ".zshrc", ".zshenv")]
+    if shell == "bash":
+        # bash reads only the first of these. Creating an earlier one would turn off a later one.
+        names = [home / name for name in BASH_PROFILES]
+        return [next((path for path in names if path.exists()), names[0])]
+    if shell == "fish":
+        config = env_path("XDG_CONFIG_HOME", home / ".config")
+        return [config / FISH_PROFILE, config / "fish/config.fish"]
+    return []
+
+
+def typed(path):
+    """`path` as someone would type it in a shell."""
+    if Path.home() in path.parents:
+        return f"~/{shlex.quote(str(path.relative_to(Path.home())))}"
+    return shlex.quote(str(path))
+
+
+def profile_adds(profile, bindir):
+    """True when a line of `profile` that is not a comment already puts `bindir` on PATH."""
+    try:
+        text = profile.read_text(errors="replace")
+    except OSError:
+        return False
+    names = [str(bindir)]
+    if Path.home() in bindir.parents:
+        names += [f"{home}/{bindir.relative_to(Path.home())}" for home in ("$HOME", "${HOME}")]
+    folder = re.compile(rf"(?:{'|'.join(map(re.escape, names))})/?(?![\w./-])")
+    sets_path = re.compile(r"\b(?:PATH|path|fish_add_path|fish_user_paths)\b")
+    lines = (line.split("#", 1)[0] for line in text.splitlines())
+    return any(sets_path.search(line) and folder.search(line) for line in lines)
+
+
+def set_up_path(bindir, *, add, ask):
+    """Make `mailctl` work in a new Terminal window, if --add-to-path or an answer says so.
+
+    Returns what to type there, and how to shorten it later when that is the full path.
+    """
+    full = shlex.quote(str(bindir / "mailctl"))
+    if str(bindir) in map(os.path.normpath, filter(None, os.environ.get("PATH", "").split(os.pathsep))):
+        return "mailctl", None
+    shell = Path(pwd.getpwuid(os.getuid()).pw_shell).name
+    profiles = shell_profiles(shell)
+    by_hand = f"To type just mailctl, add {bindir} to your shell's PATH."
+    if not profiles or set('"$`\\:\n') & set(str(bindir)):
+        return full, by_hand
+    if any(profile_adds(profile, bindir) for profile in profiles):
+        return "mailctl", None
+    profile, line = profiles[0], path_line(bindir, shell)
+    if not add and ask:
+        print(f"\nTerminal doesn't look for commands in {bindir} yet.")
+        try:
+            add = input("Add mailctl to Terminal's PATH? [Y/n] ").strip().lower() in {"", "y", "yes"}
+        except (EOFError, KeyboardInterrupt):
+            print()
+    if add:
+        try:
+            profile.parent.mkdir(parents=True, exist_ok=True)
+            with open(profile, "a+b") as handle:
+                handle.seek(0)
+                before = handle.read()
+                newline = "\n" if before and not before.endswith(b"\n") else ""
+                handle.write(os.fsencode(f"{newline}{PATH_MARKER}\n{line}\n"))
+            print(f"Added {bindir} to PATH in {profile}.")
+            return "mailctl", None
+        except OSError as error:
+            print(f"Could not change {profile}: {error.strerror}", file=sys.stderr)
+            return full, by_hand
+    return full, ("To type just mailctl, run this once, then open a new window:\n"
+                  f"  printf '\\n%s\\n' {shlex.quote(line)} >> {typed(profile)}")
+
+
+def remove_from_path(bindir):
+    """Take back the lines --add-to-path wrote, unless other commands still need the folder."""
+    in_use = any(item.name != ".DS_Store" for item in bindir.iterdir())
+    # The login shell, ZDOTDIR or XDG_CONFIG_HOME may have changed since the install.
+    home = Path.home()
+    names = [env_path("ZDOTDIR", home) / ".zprofile", env_path("XDG_CONFIG_HOME", home / ".config") / FISH_PROFILE]
+    names += [home / name for name in (".zprofile", *BASH_PROFILES, f".config/{FISH_PROFILE}")]
+    for name in dict.fromkeys(names):
+        profile = name.resolve()  # A dotfiles manager may keep it elsewhere.
+        line = path_line(bindir, "fish" if name.suffix == ".fish" else "sh")
+        block = re.compile(b"^" + re.escape(os.fsencode(f"{PATH_MARKER}\n{line}\n")), re.MULTILINE)
+        try:
+            before = profile.read_bytes()
+            if not block.search(before):
+                continue
+            if in_use:
+                print(f"{bindir} still has other commands, so it stays on PATH in {name}.")
+                continue
+            after = block.sub(b"", before)
+            if not after and name.suffix == ".fish":
+                name.unlink()  # MailCTL's own file.
+            else:
+                # Replaced in one step, so a failure cannot leave half a profile.
+                with tempfile.TemporaryDirectory(prefix=".mailctl-stage-", dir=profile.parent) as stage:
+                    copy = Path(stage) / profile.name
+                    shutil.copy2(profile, copy)
+                    copy.write_bytes(after)
+                    os.replace(copy, profile)
+            print(f"Removed {bindir} from PATH in {name}.")
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            print(f"Could not change {name}: {error.strerror}. It still adds {bindir} to PATH.", file=sys.stderr)
 
 
 def closing_lines(version, *, replaced):
@@ -605,7 +737,7 @@ def main():
     parser.add_argument("--keep-config", action="store_true", help=argparse.SUPPRESS)
     # --allow-local-build: install.sh accepted a build signed with a local
     # certificate, so pin that exact build instead of the Developer ID.
-    for name in ("bootstrap", "dry-run", "migrate-signing", "adopt-existing-install", "allow-local-build"):
+    for name in ("bootstrap", "add-to-path", "dry-run", "migrate-signing", "adopt-existing-install", "allow-local-build"):
         parser.add_argument("--" + name, action="store_true")
     try:
         args = parser.parse_args()
