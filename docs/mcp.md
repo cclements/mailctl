@@ -61,7 +61,7 @@ project's `.mcp.json`. Claude Code and Codex are connected and
 disconnected with their own commands: when `claude` or `codex` is not on
 your `PATH`, MailCTL reports an error and prints the command to run later.
 
-The Gemini app for Mac has no file or command MailCTL can use, so you add
+The Gemini app for Mac needs one of its own settings turned on, so you add
 MailCTL [in the app](#gemini-app-for-mac).
 
 For any other client, `mailctl mcp config` prints a JSON `mcpServers`
@@ -111,8 +111,10 @@ rest. If you turned MailCTL off in Antigravity it stays off, and `install` and
 
 ### Gemini app for Mac
 
-`mailctl mcp install` does not connect the Gemini app: it keeps its servers
-in a private database and asks you to approve each one. Add MailCTL by hand:
+`mailctl mcp install` does not connect the Gemini app. The app does read
+Antigravity's `~/.gemini/config/mcp_config.json`, but its sandbox stops the
+`mailctl` entry there from starting. Add MailCTL in the app instead, where you
+can turn on **Allow full file access**:
 
 1. In Gemini, open **Settings → Personal Intelligence** and click **Manage**
    next to **Connected Apps**. Then click **+ Custom** and choose
@@ -134,9 +136,16 @@ in a private database and asks you to approve each one. Add MailCTL by hand:
    and Gemini reaches your mail through MailCTL's tools.
 5. Click **Next**, read what Gemini asks you to approve, and connect.
 
-Gemini uses local MCP tools in Task mode, or when you mention them with `@`
-in a new chat. To disconnect, remove MailCTL on the same page; `mailctl mcp
-uninstall` and `mailctl mcp status` do not cover the Gemini app.
+To use it, start a new chat, type `@`, and choose **MailCTL**. If you don't
+choose it, Gemini may answer that it cannot reach your mail without ever
+calling MailCTL. Gemini's settings say local MCP tools also run in Task mode.
+
+If Antigravity is connected too, Gemini also finds that `mailctl` entry and
+fails to start it. This does not affect the one you added. Leave the entry in
+place, because Antigravity uses it.
+
+To disconnect, remove MailCTL on the same page. `mailctl mcp uninstall` and
+`mailctl mcp status` do not cover the connection you added in Gemini.
 
 These steps are from version 1.159 of the app.
 

@@ -77,7 +77,11 @@ def _grok_build_config() -> Path:
 
 
 def _antigravity_config() -> Path:
-    """The one file the Antigravity app and its `agy` command both read."""
+    """The one file the Antigravity app and its `agy` command both read.
+
+    The Gemini app for Mac reads it too, but its sandbox stops MailCTL from
+    starting, so this entry does not connect Gemini. docs/mcp.md has the steps.
+    """
     return Path.home() / ".gemini" / "config" / "mcp_config.json"
 
 
